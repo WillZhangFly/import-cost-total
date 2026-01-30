@@ -1,6 +1,6 @@
 {
   "name": "import-cost-total",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Analyze total import costs across your TypeScript/JavaScript project",
   "type": "module",
   "main": "./dist/index.js",

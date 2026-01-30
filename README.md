@@ -198,7 +198,7 @@ MIT
 If this tool helped reduce your bundle size, consider:
 - ⭐ Starring the repo
 - 📢 Sharing with your team
-- ☕ [Buy me a coffee](https://buymeacoffee.com/willzhangfly) (if you reduced bundle by 40%+)
+- ☕ [Buy me a coffee](https://buymeacoffee.com/willzhangfly) 
 
 ---
 
