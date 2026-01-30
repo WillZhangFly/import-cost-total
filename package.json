@@ -33,6 +33,14 @@
   ],
   "author": "",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/willzhangfly/import-cost-total.git"
+  },
+  "bugs": {
+    "url": "https://github.com/willzhangfly/import-cost-total/issues"
+  },
+  "homepage": "https://github.com/willzhangfly/import-cost-total#readme",
   "funding": {
     "type": "buymeacoffee",
     "url": "https://buymeacoffee.com/willzhangfly"
