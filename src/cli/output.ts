@@ -2,13 +2,10 @@ import chalk from 'chalk';
 import Table from 'cli-table3';
 import type { AggregatedResult, Suggestion } from '../types/index.js';
 import { getTopDependencies, getTopDependenciesImpact } from '../analyzer/aggregator.js';
+import { generateBadgeSnippets, generateCIReport } from '../utils/badge.js';
 
 /**
  * Formats bytes to human-readable size
- *
- * @param bytes - Size in bytes
- * @param decimals - Number of decimal places (default: 1)
- * @returns Formatted size string (e.g., "123.4 KB")
  */
 export function formatBytes(bytes: number, decimals: number = 1): string {
   if (bytes === 0) return '0 B';
@@ -22,9 +19,6 @@ export function formatBytes(bytes: number, decimals: number = 1): string {
 
 /**
  * Formats percentage to string with color
- *
- * @param percentage - Percentage value
- * @returns Formatted percentage string
  */
 function formatPercentage(percentage: number): string {
   const pct = percentage.toFixed(1);
@@ -35,14 +29,10 @@ function formatPercentage(percentage: number): string {
 
 /**
  * Displays analysis results in a formatted table
- *
- * @param result - Aggregated analysis result
- * @param topN - Number of top dependencies to show
  */
 export function displayResults(result: AggregatedResult, topN: number = 10): void {
   console.log(chalk.bold.blue('\n📦 Total Import Cost Analysis:\n'));
 
-  // Top dependencies table
   const table = new Table({
     head: [
       chalk.bold('#'),
@@ -91,9 +81,6 @@ export function displayResults(result: AggregatedResult, topN: number = 10): voi
 
 /**
  * Displays optimization suggestions
- *
- * @param suggestions - Array of suggestions
- * @param maxToShow - Maximum number of suggestions to show (default: 10)
  */
 export function displaySuggestions(suggestions: Suggestion[], maxToShow: number = 10): void {
   if (suggestions.length === 0) {
@@ -121,9 +108,6 @@ export function displaySuggestions(suggestions: Suggestion[], maxToShow: number 
 
 /**
  * Outputs results as JSON
- *
- * @param result - Aggregated analysis result
- * @param suggestions - Array of suggestions
  */
 export function displayJSON(result: AggregatedResult, suggestions: Suggestion[]): void {
   const output = {
@@ -154,8 +138,6 @@ export function displayJSON(result: AggregatedResult, suggestions: Suggestion[])
 
 /**
  * Displays an error message
- *
- * @param message - Error message to display
  */
 export function displayError(message: string): void {
   console.error(chalk.red(`\n❌ Error: ${message}\n`));
@@ -163,8 +145,6 @@ export function displayError(message: string): void {
 
 /**
  * Displays a warning message
- *
- * @param message - Warning message to display
  */
 export function displayWarning(message: string): void {
   console.warn(chalk.yellow(`\n⚠️  Warning: ${message}\n`));
@@ -172,9 +152,93 @@ export function displayWarning(message: string): void {
 
 /**
  * Displays a success message
- *
- * @param message - Success message to display
  */
 export function displaySuccess(message: string): void {
   console.log(chalk.green(`\n✅ ${message}\n`));
+}
+
+/**
+ * Displays badge information
+ */
+export function displayBadge(result: AggregatedResult): void {
+  const badge = generateBadgeSnippets(result);
+
+  console.log(chalk.bold.blue('\n📛 README Badge:\n'));
+  console.log(chalk.dim(badge.summary));
+  console.log('');
+
+  console.log(chalk.bold('Markdown:'));
+  console.log(chalk.green(badge.markdown));
+  console.log('');
+
+  console.log(chalk.bold('HTML:'));
+  console.log(chalk.green(badge.html));
+  console.log('');
+
+  console.log(chalk.bold('URL:'));
+  console.log(chalk.cyan(badge.url));
+  console.log('');
+}
+
+/**
+ * Displays CI report
+ */
+export function displayCI(result: AggregatedResult, suggestions: Suggestion[]): void {
+  console.log(generateCIReport(result, suggestions));
+}
+
+/**
+ * Displays history diff
+ */
+export function displayDiff(diff: {
+  sizeDiff: number;
+  sizeDiffPercent: number;
+  packageDiff: number;
+  isIncrease: boolean;
+  lastRun?: string;
+} | null): void {
+  if (!diff) {
+    console.log(chalk.dim('\n📊 No previous run to compare (first analysis)\n'));
+    return;
+  }
+
+  const icon = diff.isIncrease ? '📈' : '📉';
+  const color = diff.isIncrease ? chalk.red : chalk.green;
+  const sign = diff.sizeDiff >= 0 ? '+' : '';
+
+  console.log(chalk.bold('\n📊 Comparison with last run:\n'));
+  console.log(`   ${icon} Bundle size: ${color(`${sign}${formatBytes(diff.sizeDiff)} (${sign}${diff.sizeDiffPercent.toFixed(1)}%)`)}`);
+
+  if (diff.packageDiff !== 0) {
+    const pkgSign = diff.packageDiff > 0 ? '+' : '';
+    console.log(`   📦 Packages: ${pkgSign}${diff.packageDiff}`);
+  }
+
+  if (diff.lastRun) {
+    console.log(chalk.dim(`   Last run: ${new Date(diff.lastRun).toLocaleString()}`));
+  }
+
+  console.log('');
+}
+
+/**
+ * Displays duplicate packages
+ */
+export function displayDuplicates(duplicates: Array<{ name: string; versions: string[] }>): void {
+  if (duplicates.length === 0) {
+    console.log(chalk.green('\n✅ No duplicate packages found\n'));
+    return;
+  }
+
+  console.log(chalk.bold.yellow(`\n⚠️  Found ${duplicates.length} package(s) with multiple versions:\n`));
+
+  for (const dup of duplicates.slice(0, 10)) {
+    console.log(`   ${chalk.yellow(dup.name)}: ${dup.versions.join(', ')}`);
+  }
+
+  if (duplicates.length > 10) {
+    console.log(chalk.dim(`   ... and ${duplicates.length - 10} more`));
+  }
+
+  console.log(chalk.dim('\n   Run `npm dedupe` to flatten dependency tree\n'));
 }

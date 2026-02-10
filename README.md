@@ -13,6 +13,19 @@ VSCode's "Import Cost" extension shows cost per file. But what's the **TOTAL bun
 
 `import-cost-total` shows the total cost of all imports across your project, identifies the biggest dependencies, and suggests optimizations.
 
+## Features
+
+✅ **Total Bundle Analysis** - See the full picture, not just per-file
+✅ **Watch Mode** - Re-analyze on file changes during development
+✅ **History Tracking** - Compare runs and track bundle size over time
+✅ **HTML Treemap** - Visual report like webpack-bundle-analyzer
+✅ **GitHub Action** - Block PRs that increase bundle size
+✅ **README Badges** - Show bundle size in your project
+✅ **Duplicate Detection** - Find packages with multiple versions
+✅ **Parallel API Requests** - 5x faster analysis
+✅ **CI-Friendly Output** - Markdown reports for PRs
+✅ **Actionable Suggestions** - Replace heavy packages with alternatives
+
 ## Installation
 
 ```bash
@@ -43,11 +56,111 @@ npx import-cost-total --top 20
 # Only show packages above 50KB
 npx import-cost-total --threshold 50
 
-# Disable suggestions
-npx import-cost-total --no-suggestions
-
-# Output as JSON (useful for CI/CD)
+# Output as JSON
 npx import-cost-total --json
+```
+
+### Watch Mode
+
+Re-analyze automatically when files change:
+
+```bash
+npx import-cost-total --watch
+```
+
+### Compare with Last Run
+
+Track bundle size changes over time:
+
+```bash
+npx import-cost-total --diff
+```
+
+Output:
+```
+📊 Comparison with last run:
+   📈 Bundle size: +15.2 KB (+8.3%)
+   📦 Packages: +2
+   Last run: 2/8/2026, 3:45:12 PM
+```
+
+### HTML Treemap Report
+
+Generate a visual report like webpack-bundle-analyzer:
+
+```bash
+npx import-cost-total --html report.html
+```
+
+Opens an interactive treemap showing package sizes and percentages.
+
+### README Badge
+
+Generate a badge showing your project's bundle size:
+
+```bash
+npx import-cost-total --badge
+```
+
+Output:
+```
+📛 README Badge:
+
+Total bundle size: 154.4 KB gzipped (684.2 KB raw) across 15 packages
+
+Markdown:
+![Bundle Size](https://img.shields.io/badge/bundle%20size-154.4KB-yellow?style=flat)
+```
+
+### Duplicate Detection
+
+Find packages installed with multiple versions:
+
+```bash
+npx import-cost-total --duplicates
+```
+
+Output:
+```
+⚠️  Found 3 package(s) with multiple versions:
+
+   lodash: 4.17.21, 4.17.15
+   uuid: 8.3.2, 9.0.0
+
+   Run `npm dedupe` to flatten dependency tree
+```
+
+### CI/CD Integration
+
+Generate markdown reports for pull requests:
+
+```bash
+npx import-cost-total --ci
+```
+
+## GitHub Action
+
+Add this workflow to automatically check PRs for bundle size:
+
+```yaml
+# .github/workflows/bundle-size.yml
+name: Bundle Size Check
+
+on:
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'src/**'
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: willzhangfly/import-cost-total@v1
+        with:
+          threshold: 10        # Only report packages > 10KB
+          max-size: 500        # Fail if total > 500KB
 ```
 
 ## Example Output
@@ -71,70 +184,63 @@ npx import-cost-total --json
 
 💡 Optimization Suggestions:
 
-   🔥 Replace moment → date-fns (Modular, tree-shakeable, similar API with better performance)
-      → Potential savings: 450.0 KB
-
-   🔥 Replace moment → dayjs (Drop-in replacement with moment-compatible API, only 2KB)
+   🔥 Replace moment → dayjs
       → Potential savings: 480.0 KB
 
-   ⚡ Import specific functions for lodash - Use import debounce from "lodash/debounce" instead of import _ from "lodash"
+   ⚡ Import specific functions for lodash
       → Potential savings: 250.0 KB
 ```
-
-## Features
-
-✅ **Bundle size = performance = $$$**
-- See total import cost across your entire project
-- Identify the biggest dependencies
-- Track import usage across files
-
-✅ **Actionable Suggestions**
-- Replace heavy packages with lighter alternatives
-- Optimize imports for better tree-shaking
-- Based on proven alternatives (moment → date-fns, lodash optimization, etc.)
-
-✅ **Easy to Use**
-- No configuration needed
-- Works with TypeScript and JavaScript
-- Supports all modern import syntaxes (ES6 imports, require, dynamic imports)
-
-✅ **Fast & Cached**
-- Disk cache for package sizes
-- Parallel file processing
-- Rate-limited API requests
 
 ## CLI Options
 
 | Option | Description | Default |
 |--------|-------------|---------|
-| `-p, --path <dir>` | Project directory to analyze | `process.cwd()` |
-| `--no-cache` | Disable caching of package size data | Enabled |
-| `--cache-ttl <seconds>` | Cache time-to-live in seconds | `86400` (24h) |
-| `--no-suggestions` | Hide optimization suggestions | Shown |
+| `-p, --path <dir>` | Project directory to analyze | cwd |
+| `-w, --watch` | Watch mode: re-analyze on changes | `false` |
+| `--diff` | Compare with last run | `false` |
+| `--html <file>` | Generate HTML treemap report | - |
+| `--badge` | Generate README badge | `false` |
+| `--duplicates` | Show duplicate packages | `false` |
+| `--ci` | CI-friendly markdown output | `false` |
 | `--json` | Output results as JSON | `false` |
 | `--top <n>` | Number of top dependencies to show | `10` |
-| `--threshold <kb>` | Only show packages above size (KB) | None |
+| `--threshold <kb>` | Only show packages above size (KB) | - |
+| `--parallel <n>` | Number of parallel API requests | `5` |
+| `--no-cache` | Disable caching | Enabled |
+| `--no-suggestions` | Hide optimization suggestions | Shown |
 
 ## How It Works
 
 1. **Scans** all JavaScript/TypeScript files in your project
-2. **Extracts** import statements using TypeScript Compiler API
-3. **Fetches** package sizes from [bundlephobia API](https://bundlephobia.com)
+2. **Extracts** import statements using regex parsing
+3. **Fetches** package sizes from [Bundlephobia API](https://bundlephobia.com) (with caching)
 4. **Aggregates** costs by dependency
 5. **Suggests** optimizations based on proven alternatives
 
-## Use Cases
+## vs. Other Tools
 
-- **Optimization Sprints**: Identify low-hanging fruit for bundle size reduction
-- **Code Reviews**: Catch heavy dependencies before they're merged
-- **CI/CD**: Track bundle size over time with `--json` output
-- **Migration Planning**: See which packages to replace first
+| Feature | import-cost-total | webpack-bundle-analyzer | Bundlephobia |
+|---------|-------------------|------------------------|--------------|
+| No build required | ✅ | ❌ | N/A |
+| Project-wide analysis | ✅ | ✅ | ❌ |
+| Watch mode | ✅ | ✅ | ❌ |
+| History tracking | ✅ | ❌ | ❌ |
+| GitHub Action | ✅ | ❌ | ❌ |
+| Suggestions | ✅ | ❌ | ❌ |
+| HTML treemap | ✅ | ✅ | ❌ |
+| Duplicate detection | ✅ | ❌ | ❌ |
 
-## Why It Works
+## Alternatives Database
 
-- Import Cost extension has **3M+ installs** (proven demand)
-- Bundle size directly impacts performance and user experience
-- Clear ROI: Reduced bundle = faster load times = better conversion rates
+The tool includes optimizations for popular packages:
+
+- **Date/Time**: moment → date-fns, dayjs, Temporal API
+- **Utilities**: lodash optimization patterns
+- **UI Libraries**: Material-UI, Ant Design tree-shaking
+- **HTTP Clients**: axios → native fetch
+- **Validation**: validator → native APIs
+- **UUID**: uuid → crypto.randomUUID()
+- **And many more...**
 
 ## Supported Package Managers
 
@@ -147,46 +253,6 @@ npx import-cost-total --json
 
 - Node.js 18.0.0 or higher
 
-## Alternatives Database
-
-The tool includes optimizations for popular packages:
-
-- **Date/Time**: moment → date-fns, dayjs
-- **Utilities**: lodash optimization patterns
-- **UI Libraries**: Material-UI, Ant Design tree-shaking
-- **HTTP Clients**: axios → native fetch
-- **And many more...**
-
-## JSON Output
-
-Use `--json` for CI/CD integration:
-
-```bash
-npx import-cost-total --json > bundle-analysis.json
-```
-
-Output format:
-```json
-{
-  "summary": {
-    "totalPackages": 15,
-    "totalFiles": 142,
-    "totalSize": 700825,
-    "totalGzipSize": 158106
-  },
-  "dependencies": [...],
-  "suggestions": [...]
-}
-```
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-## License
-
-MIT
-
 ## Related Projects
 
 - [Import Cost VSCode Extension](https://marketplace.visualstudio.com/items?itemName=wix.vscode-import-cost) - Shows import cost per file
@@ -198,7 +264,11 @@ MIT
 If this tool helped reduce your bundle size, consider:
 - ⭐ Starring the repo
 - 📢 Sharing with your team
-- ☕ [Buy me a coffee](https://buymeacoffee.com/willzhangfly) 
+- ☕ [Buy me a coffee](https://buymeacoffee.com/willzhangfly)
+
+## License
+
+MIT
 
 ---
 

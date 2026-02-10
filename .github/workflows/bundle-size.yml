@@ -1,0 +1,96 @@
+# GitHub Action to check bundle size on PRs
+# Add this to your repository's .github/workflows/ directory
+
+name: Bundle Size Check
+
+on:
+  pull_request:
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'yarn.lock'
+      - 'pnpm-lock.yaml'
+      - 'src/**'
+      - 'lib/**'
+      - 'app/**'
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Analyze bundle size
+        id: analyze
+        run: |
+          npx import-cost-total@latest --json > analysis.json
+
+          # Extract metrics
+          TOTAL_SIZE=$(jq '.summary.totalGzipSize' analysis.json)
+          PACKAGE_COUNT=$(jq '.summary.totalPackages' analysis.json)
+
+          echo "total_size=$TOTAL_SIZE" >> $GITHUB_OUTPUT
+          echo "package_count=$PACKAGE_COUNT" >> $GITHUB_OUTPUT
+
+          # Display results
+          npx import-cost-total@latest
+
+      - name: Comment on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const analysis = JSON.parse(fs.readFileSync('analysis.json', 'utf8'));
+
+            const formatSize = (bytes) => {
+              if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+              return (bytes / 1024).toFixed(1) + ' KB';
+            };
+
+            let body = '## 📦 Bundle Size Analysis\n\n';
+            body += `**Total Size:** ${formatSize(analysis.summary.totalGzipSize)} (gzipped)\n`;
+            body += `**Packages:** ${analysis.summary.totalPackages}\n`;
+            body += `**Files:** ${analysis.summary.totalFiles}\n\n`;
+
+            if (analysis.dependencies && analysis.dependencies.length > 0) {
+              body += '### Top Dependencies\n\n';
+              body += '| Package | Size | % of Total |\n';
+              body += '|---------|------|------------|\n';
+
+              for (const dep of analysis.dependencies.slice(0, 10)) {
+                body += `| ${dep.name} | ${formatSize(dep.gzip)} | ${dep.percentage.toFixed(1)}% |\n`;
+              }
+              body += '\n';
+            }
+
+            if (analysis.suggestions && analysis.suggestions.length > 0) {
+              body += '### 💡 Suggestions\n\n';
+              for (const s of analysis.suggestions.slice(0, 5)) {
+                const icon = s.priority === 'high' ? '🔥' : s.priority === 'medium' ? '⚡' : '💡';
+                body += `- ${icon} **${s.packageName}**: ${s.suggestion}\n`;
+              }
+              body += '\n';
+            }
+
+            body += '---\n*Analyzed by [import-cost-total](https://github.com/willzhangfly/import-cost-total)*';
+
+            github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: body
+            });
+
+      - name: Check size limit
+        if: ${{ steps.analyze.outputs.total_size > 512000 }}
+        run: |
+          echo "::warning::Bundle size exceeds 500KB limit"

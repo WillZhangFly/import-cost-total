@@ -63,6 +63,13 @@ export interface CliOptions {
   json: boolean;              // Output as JSON
   top: number;                // Number of top dependencies to show
   threshold?: number;         // Only show packages above this size (in KB)
+  watch: boolean;             // Watch mode
+  badge: boolean;             // Generate badge
+  html?: string;              // HTML report output path
+  ci: boolean;                // CI-friendly output
+  duplicates: boolean;        // Show duplicate packages
+  diff: boolean;              // Compare with last run
+  parallel: number;           // Number of parallel API requests
 }
 
 /**
@@ -70,4 +77,24 @@ export interface CliOptions {
  */
 export interface ScanOptions {
   ignorePatterns?: string[];  // Additional patterns to ignore
+}
+
+/**
+ * Duplicate package info
+ */
+export interface DuplicateInfo {
+  name: string;
+  versions: string[];
+  locations: string[];
+}
+
+/**
+ * History entry for tracking changes
+ */
+export interface HistoryEntry {
+  timestamp: string;
+  projectPath: string;
+  totalSize: number;
+  totalGzipSize: number;
+  packageCount: number;
 }

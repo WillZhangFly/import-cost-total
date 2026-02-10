@@ -1,0 +1,84 @@
+name: 'import-cost-total'
+description: 'Analyze total import costs across your TypeScript/JavaScript project'
+author: 'willzhangfly'
+
+branding:
+  icon: 'package'
+  color: 'green'
+
+inputs:
+  path:
+    description: 'Path to the project directory'
+    required: false
+    default: '.'
+  threshold:
+    description: 'Only report packages above this size (KB)'
+    required: false
+    default: '10'
+  max-size:
+    description: 'Maximum allowed bundle size before failing (KB)'
+    required: false
+    default: '500'
+  fail-on-increase:
+    description: 'Fail if bundle size increased from last run'
+    required: false
+    default: 'false'
+  top:
+    description: 'Number of top packages to show'
+    required: false
+    default: '10'
+
+outputs:
+  total-size:
+    description: 'Total gzipped bundle size in bytes'
+  package-count:
+    description: 'Number of packages analyzed'
+  has-suggestions:
+    description: 'Whether optimization suggestions were found'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Run import-cost-total
+      id: analyze
+      shell: bash
+      run: |
+        cd "${{ inputs.path }}"
+
+        # Build command
+        CMD="npx import-cost-total@latest --json"
+
+        if [ "${{ inputs.threshold }}" != "10" ]; then
+          CMD="$CMD --threshold ${{ inputs.threshold }}"
+        fi
+
+        if [ "${{ inputs.top }}" != "10" ]; then
+          CMD="$CMD --top ${{ inputs.top }}"
+        fi
+
+        # Run analysis
+        $CMD > /tmp/import-cost-result.json
+
+        # Extract outputs
+        TOTAL_SIZE=$(jq '.summary.totalGzipSize' /tmp/import-cost-result.json)
+        PACKAGE_COUNT=$(jq '.summary.totalPackages' /tmp/import-cost-result.json)
+        HAS_SUGGESTIONS=$(jq '.suggestions | length > 0' /tmp/import-cost-result.json)
+
+        echo "total-size=$TOTAL_SIZE" >> $GITHUB_OUTPUT
+        echo "package-count=$PACKAGE_COUNT" >> $GITHUB_OUTPUT
+        echo "has-suggestions=$HAS_SUGGESTIONS" >> $GITHUB_OUTPUT
+
+        # Human readable output
+        npx import-cost-total@latest ${{ inputs.threshold != '10' && format('--threshold {0}', inputs.threshold) || '' }} ${{ inputs.top != '10' && format('--top {0}', inputs.top) || '' }}
+
+        # Check max size
+        MAX_BYTES=$(( ${{ inputs.max-size }} * 1024 ))
+        if [ "$TOTAL_SIZE" -gt "$MAX_BYTES" ]; then
+          echo "::error::Bundle size ($TOTAL_SIZE bytes) exceeds maximum ($MAX_BYTES bytes)"
+          exit 1
+        fi
